@@ -210,18 +210,37 @@ public final class StaxXmlPullParser implements XmlPullParser {
 
     @Override
     public String nextText() throws IOException, XmlPullParserException {
-        final String nextText;
-        try {
-            nextText = xmlStreamReader.getElementText();
-        } catch (XMLStreamException e) {
-            throw new XmlPullParserException(e);
+        // Read the events with next(), so that the depth is counted for each event.
+        if (getEventType() != Event.START_ELEMENT) {
+            throw new XmlPullParserException("The parser must be at a start tag to read the text of an element");
         }
 
-        // XMLStreamReader.getElementText() will forward to the next END_ELEMENT, hence we need to set
-        // delayedDepthDecrement to true.
-        delayedDepthDecrement = true;
-
-        return nextText;
+        StringBuilder text = null;
+        while (true) {
+            Event event = next();
+            switch (event) {
+            case TEXT_CHARACTERS:
+            case IGNORABLE_WHITESPACE:
+            case ENTITY_REFERENCE:
+                String part = getText();
+                if (part != null) {
+                    if (text == null) {
+                        text = new StringBuilder(part.length());
+                    }
+                    text.append(part);
+                }
+                break;
+            case PROCESSING_INSTRUCTION:
+            case COMMENT:
+                break;
+            case END_ELEMENT:
+                return text != null ? text.toString() : "";
+            case START_ELEMENT:
+                throw new XmlPullParserException("The element '" + getName() + "' is not text");
+            default:
+                throw new XmlPullParserException("Unexpected event " + event + " in the text of an element");
+            }
+        }
     }
 
     @Override

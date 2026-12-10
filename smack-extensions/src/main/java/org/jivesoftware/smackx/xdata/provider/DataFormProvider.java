@@ -20,9 +20,11 @@ package org.jivesoftware.smackx.xdata.provider;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import javax.xml.namespace.QName;
@@ -174,7 +176,36 @@ public class DataFormProvider extends ExtensionElementProvider<DataForm> {
         }
     }
 
-    private static final Set<FieldNameAndFormType> UNKNOWN_FIELDS = new CopyOnWriteArraySet<>();
+    /**
+     * The maximum number of unknown fields that are remembered. A warning is logged once for each remembered field.
+     * After the limit, unknown fields are logged with level FINE.
+     */
+    private static final int UNKNOWN_FIELDS_MAX_ENTRIES = 1000;
+
+    /**
+     * Fields with a longer name and form type, in sum, are not remembered and are logged with level FINE.
+     */
+    private static final int UNKNOWN_FIELDS_MAX_NAME_LENGTH = 256;
+
+    private static final Set<FieldNameAndFormType> UNKNOWN_FIELDS = Collections.newSetFromMap(new ConcurrentHashMap<FieldNameAndFormType, Boolean>());
+
+    private static void logUnknownField(String fieldName, String formType) {
+        int nameLength = fieldName.length() + (formType == null ? 0 : formType.length());
+        if (nameLength <= UNKNOWN_FIELDS_MAX_NAME_LENGTH) {
+            FieldNameAndFormType fieldNameAndFormType = new FieldNameAndFormType(fieldName, formType);
+            if (UNKNOWN_FIELDS.contains(fieldNameAndFormType)) {
+                return;
+            }
+            // The size check and the add are not atomic, so the set can grow a little over the limit.
+            if (UNKNOWN_FIELDS.size() < UNKNOWN_FIELDS_MAX_ENTRIES && UNKNOWN_FIELDS.add(fieldNameAndFormType)) {
+                LOGGER.warning("The Field '" + fieldName + "' from FORM_TYPE '" + formType
+                                + "' is not registered. Field type is unknown, assuming text-single.");
+                return;
+            }
+        }
+        LOGGER.log(Level.FINE, "The Field ''{0}'' from FORM_TYPE ''{1}'' is not registered."
+                        + " Field type is unknown, assuming text-single.", new Object[] { fieldName, formType });
+    }
 
     private static FormField parseField(XmlPullParser parser, XmlEnvironment xmlEnvironment, String formType, DataForm.ReportedData reportedData)
                     throws XmlPullParserException, IOException, SmackParsingException {
@@ -212,7 +243,7 @@ public class DataFormProvider extends ExtensionElementProvider<DataForm> {
                     FormFieldChildElementProvider<?> provider = FormFieldChildElementProviderManager.getFormFieldChildElementProvider(
                                     qname);
                     if (provider == null) {
-                        LOGGER.warning("Unknown form field child element " + qname + " ignored");
+                        LOGGER.fine("Unknown form field child element " + qname + " ignored");
                         continue;
                     }
                     FormFieldChildElement formFieldChildElement = provider.parse(parser,
@@ -255,12 +286,7 @@ public class DataFormProvider extends ExtensionElementProvider<DataForm> {
                 // field's type in the registry.
                 type = FormFieldRegistry.lookup(formType, fieldName);
                 if (type == null) {
-                    FieldNameAndFormType fieldNameAndFormType = new FieldNameAndFormType(fieldName, formType);
-                    if (!UNKNOWN_FIELDS.contains(fieldNameAndFormType)) {
-                        LOGGER.warning("The Field '" + fieldName + "' from FORM_TYPE '" + formType
-                                        + "' is not registered. Field type is unknown, assuming text-single.");
-                        UNKNOWN_FIELDS.add(fieldNameAndFormType);
-                    }
+                    logUnknownField(fieldName, formType);
                     // As per XEP-0004, text-single is the default form field type, which we use as emergency fallback here.
                     type = FormField.Type.text_single;
                 }

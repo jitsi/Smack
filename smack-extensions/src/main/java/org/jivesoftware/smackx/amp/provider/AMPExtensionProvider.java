@@ -52,7 +52,7 @@ public class AMPExtensionProvider extends ExtensionElementProvider<AMPExtension>
             try {
                 status = AMPExtension.Status.valueOf(statusString);
             } catch (IllegalArgumentException ex) {
-                LOGGER.severe("Found invalid amp status " + statusString);
+                LOGGER.fine("Found invalid amp status " + statusString);
             }
         }
 
@@ -79,12 +79,12 @@ public class AMPExtensionProvider extends ExtensionElementProvider<AMPExtension>
                         try {
                             action = AMPExtension.Action.valueOf(actionString);
                         } catch (IllegalArgumentException ex) {
-                            LOGGER.severe("Found invalid rule action value " + actionString);
+                            LOGGER.fine("Found invalid rule action value " + actionString);
                         }
                     }
 
                     if (action == null || condition == null) {
-                        LOGGER.severe("Rule is skipped because either it's action or it's condition is invalid");
+                        LOGGER.fine("Rule is skipped because either it's action or it's condition is invalid");
                     } else {
                         AMPExtension.Rule rule = new AMPExtension.Rule(action, condition);
                         ampExtension.addRule(rule);
@@ -102,7 +102,7 @@ public class AMPExtensionProvider extends ExtensionElementProvider<AMPExtension>
 
     private static AMPExtension.Condition createCondition(String name, String value) {
         if (name == null || value == null) {
-            LOGGER.severe("Can't create rule condition from null name and/or value");
+            LOGGER.fine("Can't create rule condition from null name and/or value");
             return null;
         }
 
@@ -111,7 +111,7 @@ public class AMPExtensionProvider extends ExtensionElementProvider<AMPExtension>
             try {
                 return new AMPDeliverCondition(AMPDeliverCondition.Value.valueOf(value));
             } catch (IllegalArgumentException ex) {
-                LOGGER.severe("Found invalid rule delivery condition value " + value);
+                LOGGER.fine("Found invalid rule delivery condition value " + value);
                 return null;
             }
         } else if (AMPExpireAtCondition.NAME.equals(name)) {
@@ -120,11 +120,11 @@ public class AMPExtensionProvider extends ExtensionElementProvider<AMPExtension>
             try {
                 return new AMPMatchResourceCondition(AMPMatchResourceCondition.Value.valueOf(value));
             } catch (IllegalArgumentException ex) {
-                LOGGER.severe("Found invalid rule match-resource condition value " + value);
+                LOGGER.fine("Found invalid rule match-resource condition value " + value);
                 return null;
             }
         } else {
-            LOGGER.severe("Found unknown rule condition name " + name);
+            LOGGER.fine("Found unknown rule condition name " + name);
             return null;
         }
     }

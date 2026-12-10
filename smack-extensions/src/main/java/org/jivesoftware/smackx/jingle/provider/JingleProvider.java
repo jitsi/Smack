@@ -82,7 +82,7 @@ public class JingleProvider extends IqProvider<Jingle> {
                     builder.setReason(reason);
                     break;
                 default:
-                    LOGGER.severe("Unknown Jingle element: " + tagName);
+                    LOGGER.fine("Unknown Jingle element: " + tagName);
                     break;
                 }
                 break;
@@ -154,7 +154,7 @@ public class JingleProvider extends IqProvider<Jingle> {
                     break;
                 }
                 default:
-                    LOGGER.severe("Unknown Jingle content element: " + tagName);
+                    LOGGER.fine("Unknown Jingle content element: " + tagName);
                     break;
                 }
                 break;

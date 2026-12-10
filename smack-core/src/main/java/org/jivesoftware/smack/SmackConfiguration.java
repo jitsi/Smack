@@ -372,6 +372,31 @@ public final class SmackConfiguration {
         return defaultConcurrencyLevelLimit;
     }
 
+    private static int maxElementDepth = 128;
+
+    /**
+     * Get the maximum depth of an XML element that a provider parses. The depth of the stream element is 1 and the
+     * depth of a stanza is 2. Parsing an element that is deeper fails with an {@code XmlPullParserException}.
+     *
+     * @return the maximum depth of an element.
+     */
+    public static int getMaxElementDepth() {
+        return maxElementDepth;
+    }
+
+    /**
+     * Set the maximum depth of an XML element that a provider parses.
+     *
+     * @param maxElementDepth the maximum depth of an element.
+     * @see #getMaxElementDepth()
+     */
+    public static void setMaxElementDepth(int maxElementDepth) {
+        if (maxElementDepth < 2) {
+            throw new IllegalArgumentException("The maximum depth must be 2 or more");
+        }
+        SmackConfiguration.maxElementDepth = maxElementDepth;
+    }
+
     private static final Set<Class<? extends ModularXmppClientToServerConnectionModuleDescriptor>> KNOWN_MODULES = new HashSet<>();
 
     public static boolean addModule(Class<? extends ModularXmppClientToServerConnectionModuleDescriptor> moduleDescriptor) {

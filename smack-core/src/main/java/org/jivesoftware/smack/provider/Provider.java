@@ -48,6 +48,7 @@ public abstract class Provider<E extends Element> extends AbstractProvider<E> {
         ParserUtils.assertAtStartTag(parser);
 
         final int initialDepth = parser.getDepth();
+        ParserUtils.checkElementDepth(initialDepth);
         final XmlEnvironment xmlEnvironment = XmlEnvironment.from(parser, outerXmlEnvironment);
 
         E e = parse(parser, initialDepth, xmlEnvironment);

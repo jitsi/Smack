@@ -159,6 +159,29 @@ public class MultiUserChat {
                     new StanzaExtensionFilter(MUCUser.ELEMENT, MUCUser.NAMESPACE));
     private final StanzaListener declinesListener;
 
+    /**
+     * The initial maximum number of messages that the message collector of a MUC keeps. Currently
+     * {@value #INITIAL_DEFAULT_MESSAGE_COLLECTOR_SIZE}.
+     */
+    public static final int INITIAL_DEFAULT_MESSAGE_COLLECTOR_SIZE = 16;
+
+    private static int defaultMessageCollectorSize = INITIAL_DEFAULT_MESSAGE_COLLECTOR_SIZE;
+
+    /**
+     * Set the maximum number of messages that the message collector of a MUC keeps. The collector gives the
+     * messages to {@link #nextMessage()}, {@link #nextMessage(long)} and {@link #pollMessage()}. When it is full,
+     * it drops the oldest message. The value is read when a MUC is joined.
+     *
+     * @param size the maximum number of messages, at least 1.
+     * @throws IllegalArgumentException if the size is less than 1.
+     */
+    public static void setDefaultMessageCollectorSize(int size) {
+        if (size < 1) {
+            throw new IllegalArgumentException("The size must be at least 1");
+        }
+        defaultMessageCollectorSize = size;
+    }
+
     private String subject;
     private EntityFullJid myRoomJid;
     private StanzaCollector messageCollector;
@@ -340,6 +363,11 @@ public class MultiUserChat {
         return room;
     }
 
+    void setUpMessageCollector() {
+        messageCollector = connection.createStanzaCollector(StanzaCollector.newConfiguration()
+                        .setStanzaFilter(fromRoomGroupchatFilter).setSize(defaultMessageCollectorSize));
+    }
+
     /**
      * Enter a room, as described in XEP-45 7.2.
      *
@@ -381,7 +409,7 @@ public class MultiUserChat {
                         );
         // @formatter:on
         connection.addStanzaListener(declinesListener, new AndFilter(fromRoomFilter, DECLINE_FILTER));
-        messageCollector = connection.createStanzaCollector(fromRoomGroupchatFilter);
+        setUpMessageCollector();
 
         // Wait for a presence packet back from the server.
         // @formatter:off

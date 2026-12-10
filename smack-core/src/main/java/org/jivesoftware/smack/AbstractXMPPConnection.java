@@ -2153,15 +2153,18 @@ public abstract class AbstractXMPPConnection implements XMPPConnection {
         Runnable wrappedRunnable = new Runnable() {
             @Override
             public void run() {
-                runnable.run();
-
-                synchronized (deferredAsyncRunnables) {
-                    Runnable defferredRunnable = deferredAsyncRunnables.poll();
-                    if (defferredRunnable == null) {
-                        currentAsyncRunnables--;
-                    } else {
-                        deferredAsyncRunnablesCount--;
-                        asyncGo(defferredRunnable);
+                try {
+                    runnable.run();
+                } finally {
+                    // Also do this if the runnable throws.
+                    synchronized (deferredAsyncRunnables) {
+                        Runnable defferredRunnable = deferredAsyncRunnables.poll();
+                        if (defferredRunnable == null) {
+                            currentAsyncRunnables--;
+                        } else {
+                            deferredAsyncRunnablesCount--;
+                            asyncGo(defferredRunnable);
+                        }
                     }
                 }
             }

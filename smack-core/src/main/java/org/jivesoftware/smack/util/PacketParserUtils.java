@@ -438,6 +438,9 @@ public class PacketParserUtils {
 
         presence.ofType(type);
 
+        // Only the first failure is logged with level WARNING.
+        boolean extensionFailureLogged = false;
+
         // Parse sub-elements
         outerloop: while (true) {
             XmlPullParser.Event eventType = parser.next();
@@ -461,7 +464,7 @@ public class PacketParserUtils {
                         // Some implementations send presence stanzas with a
                         // '<show />' element, which is a invalid XMPP presence
                         // stanza according to RFC 6121 4.7.2.1
-                        LOGGER.warning("Empty or null mode text in presence show element form "
+                        LOGGER.fine("Empty or null mode text in presence show element form "
                                         + presence
                                         + "' which is invalid according to RFC6121 4.7.2.1");
                     }
@@ -473,11 +476,18 @@ public class PacketParserUtils {
                 // Otherwise, it must be a packet extension.
                     // Be extra robust: Skip PacketExtensions that cause Exceptions, instead of
                     // failing completely here. See SMACK-390 for more information.
+                    final int extensionDepth = parser.getDepth();
                     try {
                         ExtensionElement extensionElement = parseExtensionElement(elementName, namespace, parser, presenceXmlEnvironment);
                         presence.addExtension(extensionElement);
                     } catch (Exception e) {
-                        LOGGER.log(Level.WARNING, "Failed to parse extension element in Presence stanza: " + presence, e);
+                        LOGGER.log(extensionFailureLogged ? Level.FINE : Level.WARNING,
+                                        "Failed to parse extension element in Presence stanza from " + presence.getFrom(), e);
+                        extensionFailureLogged = true;
+                        // Skip the rest of the extension element.
+                        if (parser.getDepth() >= extensionDepth) {
+                            ParserUtils.forwardToEndTagOfDepth(parser, extensionDepth);
+                        }
                     }
                     break;
                 }

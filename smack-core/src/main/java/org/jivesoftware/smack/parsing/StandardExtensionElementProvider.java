@@ -41,6 +41,8 @@ public class StandardExtensionElementProvider extends ExtensionElementProvider<S
     @Override
     public StandardExtensionElement parse(final XmlPullParser parser, final int initialDepth, XmlEnvironment xmlEnvironment)
                     throws XmlPullParserException, IOException {
+        ParserUtils.checkElementDepth(initialDepth);
+
         // Unlike most (all?) other providers, we don't know the name and namespace of the element
         // we are parsing here.
         String name = parser.getName();

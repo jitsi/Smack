@@ -1143,7 +1143,15 @@ public class XMPPTCPConnection extends AbstractXMPPConnection {
                     eventType = parser.next();
                 }
             }
-            catch (Exception e) {
+            catch (Throwable t) {
+                // Handle an Error like an Exception.
+                final Exception e;
+                if (t instanceof Exception) {
+                    e = (Exception) t;
+                } else {
+                    e = new IllegalStateException("The reader thread failed with " + t, t);
+                }
+
                 // Set running to false since this thread will exit here and notifyConnectionError() will wait until
                 // the reader and writer thread's 'running' value is false. Hence we need to set it to false before calling
                 // notifyConnetctionError() below, even though run() also sets it to false. Therefore, do not remove this.
@@ -1348,9 +1356,22 @@ public class XMPPTCPConnection extends AbstractXMPPConnection {
                         // unacknowledgedStanzas is not null.
                         unacknowledgedStanzas = new ArrayBlockingQueue<>(UNACKKNOWLEDGED_STANZAS_QUEUE_SIZE);
                     }
-                    maybeAddToUnacknowledgedStanzas(packet);
+                    // Serialize the element before it is added to the unacknowledged stanzas.
+                    CharSequence elementXml;
+                    try {
+                        elementXml = element.toXML(outgoingStreamXmlEnvironment);
+                    }
+                    catch (RuntimeException | StackOverflowError e) {
+                        // Nothing of this element was written. Drop only this element.
+                        LOGGER.log(Level.WARNING, "Dropping an element that cannot be serialized: " + element.getClass(), e);
+                        // Flush the elements that were written before this one.
+                        if (queue.isEmpty()) {
+                            writer.flush();
+                        }
+                        continue;
+                    }
 
-                    CharSequence elementXml = element.toXML(outgoingStreamXmlEnvironment);
+                    maybeAddToUnacknowledgedStanzas(packet);
                     if (elementXml instanceof XmlStringBuilder) {
                         try {
                             ((XmlStringBuilder) elementXml).write(writer, outgoingStreamXmlEnvironment);
@@ -1409,7 +1430,15 @@ public class XMPPTCPConnection extends AbstractXMPPConnection {
                 // until the closing stream tag is received. The socket will be
                 // closed in shutdown().
             }
-            catch (Exception e) {
+            catch (Throwable t) {
+                // Handle an Error like an Exception.
+                final Exception e;
+                if (t instanceof Exception) {
+                    e = (Exception) t;
+                } else {
+                    e = new IllegalStateException("The writer thread failed with " + t, t);
+                }
+
                 // The exception can be ignored if the the connection is 'done'
                 // or if the it was caused because the socket got closed
                 if (!(done() || queue.isShutdown())) {

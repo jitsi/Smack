@@ -88,7 +88,13 @@ public final class ErrorIQ extends IQ {
         public ErrorIQ build() {
             QName childElementQname = null;
             if (request != null) {
-                childElementQname = request.getChildElementQName();
+                try {
+                    // Do not copy a child element that cannot be serialized.
+                    request.getChildElementXML();
+                    childElementQname = request.getChildElementQName();
+                } catch (RuntimeException e) {
+                    request = null;
+                }
             }
             return new ErrorIQ(this, childElementQname);
         }

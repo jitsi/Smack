@@ -19,6 +19,7 @@ package org.jivesoftware.smackx.xdatalayout.provider;
 import java.io.IOException;
 import java.util.List;
 
+import org.jivesoftware.smack.util.ParserUtils;
 import org.jivesoftware.smack.xml.XmlPullParser;
 import org.jivesoftware.smack.xml.XmlPullParserException;
 
@@ -50,6 +51,7 @@ public class DataLayoutProvider {
     }
 
     private static void parseLayout(List<DataFormLayoutElement> layout, XmlPullParser parser) throws XmlPullParserException, IOException {
+        ParserUtils.checkElementDepth(parser.getDepth());
         final int initialDepth = parser.getDepth();
         outerloop: while (true) {
             XmlPullParser.Event eventType = parser.next();

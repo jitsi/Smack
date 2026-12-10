@@ -112,7 +112,7 @@ public class JivePropertiesExtensionProvider extends ExtensionElementProvider<Ji
                                     }
                                 }
                                 else {
-                                    LOGGER.severe("JavaObject is not enabled. Enable with JivePropertiesManager.setJavaObjectEnabled(true)");
+                                    LOGGER.fine("JavaObject is not enabled. Enable with JivePropertiesManager.setJavaObjectEnabled(true)");
                                 }
                             }
                             if (name != null && value != null) {

@@ -25,6 +25,7 @@ import java.util.Locale;
 
 import javax.xml.namespace.QName;
 
+import org.jivesoftware.smack.SmackConfiguration;
 import org.jivesoftware.smack.datatypes.UInt16;
 import org.jivesoftware.smack.datatypes.UInt32;
 import org.jivesoftware.smack.packet.XmlEnvironment;
@@ -72,6 +73,20 @@ public class ParserUtils {
                 throw new IllegalArgumentException("Document contains no start tag");
             }
             event = parser.next();
+        }
+    }
+
+    /**
+     * Check that the element at the given depth is not deeper than {@link SmackConfiguration#getMaxElementDepth()}.
+     *
+     * @param depth the depth of the element.
+     * @throws XmlPullParserException if the element is too deep.
+     */
+    public static void checkElementDepth(int depth) throws XmlPullParserException {
+        int maxElementDepth = SmackConfiguration.getMaxElementDepth();
+        if (depth > maxElementDepth) {
+            throw new XmlPullParserException(
+                            "Element at depth " + depth + " exceeds the maximum depth of " + maxElementDepth);
         }
     }
 

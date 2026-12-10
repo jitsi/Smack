@@ -150,6 +150,14 @@ public final class Roster extends Manager {
 
     private static int defaultNonRosterPresenceMapMaxSize = INITIAL_DEFAULT_NON_ROSTER_PRESENCE_MAP_SIZE;
 
+    /**
+     * The initial maximum number of presences (resources) that are kept for one entity without a Roster entry.
+     * Currently {@value #INITIAL_DEFAULT_NON_ROSTER_ENTITY_PRESENCES_SIZE}.
+     */
+    public static final int INITIAL_DEFAULT_NON_ROSTER_ENTITY_PRESENCES_SIZE = 32;
+
+    private static int defaultNonRosterEntityPresencesMaxSize = INITIAL_DEFAULT_NON_ROSTER_ENTITY_PRESENCES_SIZE;
+
     private RosterStore rosterStore;
     private final Map<String, RosterGroup> groups = new ConcurrentHashMap<>();
 
@@ -177,6 +185,11 @@ public final class Roster extends Manager {
     // this.
     private final LruCache<BareJid, Map<Resourcepart, Presence>> nonRosterPresenceMap = new LruCache<>(
                     defaultNonRosterPresenceMapMaxSize);
+
+    /**
+     * The maximum number of presences that are kept for one entity that is not in the Roster.
+     */
+    private final int nonRosterEntityPresencesMaxSize = defaultNonRosterEntityPresencesMaxSize;
 
     /**
      * Listeners called when the Roster was loaded.
@@ -397,7 +410,7 @@ public final class Roster extends Manager {
                 presenceMap.put(entity, entityPresences);
             }
             else {
-                LruCache<Resourcepart, Presence> nonRosterEntityPresences = new LruCache<>(32);
+                LruCache<Resourcepart, Presence> nonRosterEntityPresences = new LruCache<>(nonRosterEntityPresencesMaxSize);
                 nonRosterPresenceMap.put(entity, nonRosterEntityPresences);
                 entityPresences = nonRosterEntityPresences;
             }
@@ -1616,16 +1629,26 @@ public final class Roster extends Manager {
                     case unavailable:
                         // If no resource, this is likely an offline presence as part of
                         // a roster presence flood. In that case, we store it.
-                        userPresences = getOrCreatePresencesInternal(key);
-                        if (from.hasNoResource()) {
-                            // Get the user presence map
-                            userPresences.put(Resourcepart.EMPTY, presence);
+                        if (contains(key)) {
+                            userPresences = getOrCreatePresencesInternal(key);
+                            if (from.hasNoResource()) {
+                                // Get the user presence map
+                                userPresences.put(Resourcepart.EMPTY, presence);
+                            }
+                            // Otherwise, this is a normal offline presence.
+                            else {
+                                // Store the offline presence, as it may include extra information
+                                // such as the user being on vacation.
+                                userPresences.put(fromResource, presence);
+                            }
                         }
-                        // Otherwise, this is a normal offline presence.
                         else {
-                            // Store the offline presence, as it may include extra information
-                            // such as the user being on vacation.
-                            userPresences.put(fromResource, presence);
+                            // Do not store the offline presence of an entity that is not in the roster. Only forget
+                            // the presence of the resource.
+                            userPresences = getPresencesInternal(key);
+                            if (userPresences != null) {
+                                userPresences.remove(fromResource);
+                            }
                         }
                         // If the user is in the roster, fire an event.
                         if (contains(key)) {
@@ -1884,6 +1907,25 @@ public final class Roster extends Manager {
      */
     public static void setDefaultNonRosterPresenceMapMaxSize(int maximumSize) {
         defaultNonRosterPresenceMapMaxSize = maximumSize;
+    }
+
+    /**
+     * Set the default maximum number of presences (resources) that a roster keeps for one entity that is not in the
+     * Roster. The default is {@value #INITIAL_DEFAULT_NON_ROSTER_ENTITY_PRESENCES_SIZE}.
+     * <p>
+     * The value is read when a roster is created, so it does not change the rosters of existing connections.
+     * Together with {@link #setDefaultNonRosterPresenceMapMaxSize(int)} it limits the number of presences that a
+     * roster keeps for entities that are not in it.
+     * </p>
+     *
+     * @param maximumSize the maximum number of presences for one entity, at least 1.
+     * @throws IllegalArgumentException if the maximum size is less than 1.
+     */
+    public static void setDefaultNonRosterEntityPresencesMaxSize(int maximumSize) {
+        if (maximumSize < 1) {
+            throw new IllegalArgumentException("The maximum size must be at least 1");
+        }
+        defaultNonRosterEntityPresencesMaxSize = maximumSize;
     }
 
     /**
