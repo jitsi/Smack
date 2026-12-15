@@ -30,6 +30,7 @@ import java.io.Writer;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.BrokenBarrierException;
@@ -43,6 +44,7 @@ import java.util.regex.Pattern;
 import org.jivesoftware.smack.AbstractXMPPConnection;
 import org.jivesoftware.smack.SmackException;
 import org.jivesoftware.smack.SmackException.NotConnectedException;
+import org.jivesoftware.smack.packet.ExtensionElement;
 import org.jivesoftware.smack.packet.Stanza;
 import org.jivesoftware.smack.packet.StanzaBuilder;
 import org.jivesoftware.smack.packet.XmlEnvironment;
@@ -323,6 +325,55 @@ public class PacketWriterTest {
         finally {
             c.packetWriter.shutdown(true);
         }
+    }
+
+    /**
+     * Make sure that a stanza that cannot be serialized is dropped, and not counted as unacknowledged, no matter if it is
+     * resent or sent for the first time, and that the stanzas around it are written.
+     *
+     * @throws Exception in case of an exception.
+     */
+    @Test
+    public void shouldDropStanzasThatCannotBeSerializedTest() throws Exception {
+        final SmConnection c = new SmConnection(0, true);
+        try {
+            Stanza old0 = StanzaBuilder.buildMessage("old-0").build();
+            Stanza old1 = StanzaBuilder.buildMessage("old-1").build();
+            c.packetWriter.resend(Arrays.asList(old0, buildUnserializableStanza(), old1));
+            c.waitFor(() -> c.output.flushedContains("old-1"), "the writer to resend the stanzas");
+
+            Stanza new0 = StanzaBuilder.buildMessage("new-0").build();
+            c.packetWriter.sendStreamElement(buildUnserializableStanza());
+            c.packetWriter.sendStreamElement(new0);
+            c.waitFor(() -> c.output.flushedContains("new-0"), "the writer to send the stanza");
+
+            assertTrue(c.isWriterRunning(), "The writer stopped");
+            assertTrue(c.output.contains("old-0"), "The stanza before the dropped one was not resent");
+            assertFalse(c.output.contains("unserializable"), "A part of the dropped stanza was written");
+            assertEquals(Arrays.asList(old0, old1, new0), new ArrayList<>(c.unacknowledgedStanzas));
+        }
+        finally {
+            c.packetWriter.shutdown(true);
+        }
+    }
+
+    private static Stanza buildUnserializableStanza() {
+        return StanzaBuilder.buildMessage("unserializable").addExtension(new ExtensionElement() {
+            @Override
+            public String getElementName() {
+                return "test";
+            }
+
+            @Override
+            public String getNamespace() {
+                return "urn:test";
+            }
+
+            @Override
+            public CharSequence toXML(XmlEnvironment xmlEnvironment) {
+                throw new IllegalStateException("Cannot be serialized");
+            }
+        }).build();
     }
 
     /**

@@ -1595,9 +1595,14 @@ public class XMPPTCPConnection extends AbstractXMPPConnection {
             boolean stanzasResent = false;
             Stanza stanza;
             while ((stanza = stanzasToResend.poll()) != null) {
+                // A stanza that came in while the connection was disconnected but resumable was never serialized before.
+                CharSequence stanzaXml = serializeOrDrop(stanza);
+                if (stanzaXml == null) {
+                    continue;
+                }
                 // Resent stanzas do not wait for acks, they were already accounted for when they were sent first.
                 addToUnacknowledgedStanzas(stanza);
-                writeElement(stanza, stanza.toXML(outgoingStreamXmlEnvironment));
+                writeElement(stanza, stanzaXml);
                 firePacketSendingListeners(stanza);
                 stanzasResent = true;
             }
